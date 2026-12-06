@@ -5,4 +5,8 @@
     <string name="shortcut_vivid">Rojo Vivo</string>
     <string name="shortcut_sharp">Ultra Nitidez</string>
     <string name="shortcut_standard">Estándar</string>
+    <string name="crash_title">Error inesperado en RgbPlus</string>
+    <string name="crash_subtitle">Copia el reporte técnico o reinicia la aplicación.</string>
+    <string name="btn_copy_error">Copiar error</string>
+    <string name="btn_restart_app">Reiniciar app</string>
 </resources>
