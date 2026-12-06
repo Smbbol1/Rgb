@@ -1,6 +1,8 @@
-name: Build Lintecam Android APK (ARMv8)
+name: Build RgbPlus Android APK (ARMv8)
 
 on:
+  push:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
@@ -26,9 +28,9 @@ jobs:
       - name: Build Debug APK (ARMv8)
         run: ./gradlew assembleDebug
 
-      - name: Upload Lintecam APK Artifact
+      - name: Upload RgbPlus APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Lintecam-v1.0-arm64-debug-apk
+          name: RgbPlus-v1.0-arm64-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

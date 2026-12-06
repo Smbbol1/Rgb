@@ -1,0 +1,5 @@
+-keep class dev.rikka.shizuku.** { *; }
+-dontwarn dev.rikka.shizuku.**
+-keep class com.topjohnwu.superuser.** { *; }
+-keep class com.example.app.data.** { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod

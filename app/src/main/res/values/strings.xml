@@ -1,12 +1,8 @@
-<?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Lintecam</string>
-    <string name="greeting_text">hola</string>
-    <string name="status_glow_active">GLOW VERDE ACTIVO</string>
-    <string name="btn_toggle_glow">Alternar Intensidad Glow</string>
-    <string name="crash_title">Reporte de Error Detectado</string>
-    <string name="crash_subtitle">Lintecam capturo una excepcion inesperada.</string>
-    <string name="btn_copy_error">Copiar Reporte al Portapapeles</string>
-    <string name="btn_restart_app">Reiniciar Aplicacion</string>
-    <string name="msg_copied">Reporte copiado al portapapeles</string>
+    <string name="app_name">RgbPlus</string>
+    <string name="tile_label">Calibración RgbPlus</string>
+    <string name="accessibility_desc">RgbPlus: aplica perfiles de color por aplicación (desactivado por defecto para 0% consumo de batería).</string>
+    <string name="shortcut_vivid">Rojo Vivo</string>
+    <string name="shortcut_sharp">Ultra Nitidez</string>
+    <string name="shortcut_standard">Estándar</string>
 </resources>

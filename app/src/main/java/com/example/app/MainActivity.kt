@@ -1,42 +1,89 @@
 package com.example.app
-
+import android.content.*
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import android.view.animation.AlphaAnimation
-import android.view.animation.Animation
-import android.widget.RelativeLayout
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import com.google.android.material.button.MaterialButton
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.*
+import androidx.lifecycle.lifecycleScope
+import com.example.app.data.CalibrationDataStore
+import com.example.app.engine.CalibrationParams
+import com.example.app.service.BootReceiver
+import com.example.app.shell.PrivilegedShellExecutor
+import com.example.app.ui.*
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import rikka.shizuku.Shizuku
 
-class MainActivity : AppCompatActivity() {
-    private var highGlow = true
+class MainActivity : ComponentActivity() {
+    private lateinit var store: CalibrationDataStore
+    private val liveParamsFlow = MutableStateFlow(CalibrationParams())
+    private val screenReceiver = BootReceiver()
+    private val shizukuListener = Shizuku.OnRequestPermissionResultListener { _, res ->
+        if (res == PackageManager.PERMISSION_GRANTED) {
+            PrivilegedShellExecutor.refreshPrivilegeStatus()
+            PrivilegedShellExecutor.openRealtimeSession()
+        }
+    }
 
+    @OptIn(FlowPreview::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        store = CalibrationDataStore(applicationContext)
+        Shizuku.addRequestPermissionResultListener(shizukuListener)
 
-        val root = findViewById<RelativeLayout>(R.id.rootGreenContainer)
-        val tvHola = findViewById<TextView>(R.id.tvHolaCenter)
-        val tvBadge = findViewById<TextView>(R.id.tvGlowBadge)
-        val btnToggle = findViewById<MaterialButton>(R.id.btnToggleGlow)
-
-        val pulse = AlphaAnimation(0.88f, 1.0f).apply {
-            duration = 1400
-            repeatMode = Animation.REVERSE
-            repeatCount = Animation.INFINITE
+        val filter = IntentFilter(Intent.ACTION_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(screenReceiver, filter)
         }
-        tvHola.startAnimation(pulse)
 
-        btnToggle.setOnClickListener {
-            highGlow = !highGlow
-            if (highGlow) {
-                root.setBackgroundResource(R.drawable.bg_green_glow)
-                tvBadge.text = getString(R.string.status_glow_active)
-            } else {
-                root.setBackgroundColor(ContextCompat.getColor(this, R.color.green_primary))
-                tvBadge.text = "VERDE SOLIDO ACTIVO"
+        lifecycleScope.launch {
+            val saved = store.activeParams.first()
+            liveParamsFlow.value = saved
+            liveParamsFlow.sample(40L).collectLatest { p ->
+                val excl = store.exclusiveMode.first()
+                PrivilegedShellExecutor.applyCalibration(p, excl)
+                store.saveActiveParams(p)
             }
         }
+
+        setContent {
+            val pureAmoled by store.pureAmoledTheme.collectAsState(initial = true)
+            val currentParams by liveParamsFlow.collectAsState()
+            RgbPlusTheme(pureAmoled = pureAmoled) {
+                MainScreen(
+                    params = currentParams,
+                    onParamsChange = { liveParamsFlow.value = it },
+                    onCompareHold = { holding ->
+                        lifecycleScope.launch {
+                            if (holding) PrivilegedShellExecutor.resetCalibration()
+                            else PrivilegedShellExecutor.applyCalibration(liveParamsFlow.value, store.exclusiveMode.first())
+                        }
+                    },
+                    store = store
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PrivilegedShellExecutor.openRealtimeSession()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        PrivilegedShellExecutor.closeRealtimeSession()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        Shizuku.removeRequestPermissionResultListener(shizukuListener)
+        try { unregisterReceiver(screenReceiver) } catch (_: Throwable) {}
     }
 }
