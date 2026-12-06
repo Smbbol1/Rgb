@@ -1,4 +1,4 @@
-<accessibility-service xmlns:android="http://android.com"
+<accessibility-service xmlns:android="http://https://android.com"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault"
