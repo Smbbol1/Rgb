@@ -9,4 +9,5 @@
     <string name="crash_subtitle">Copia el reporte técnico o reinicia la aplicación.</string>
     <string name="btn_copy_error">Copiar error</string>
     <string name="btn_restart_app">Reiniciar app</string>
+    <string name="msg_copied">Reporte copiado al portapapeles</string>
 </resources>

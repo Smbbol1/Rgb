@@ -12,6 +12,7 @@ data class CalibrationParams(
     fun isIdentity() = red == 1f && green == 1f && blue == 1f && saturation == 1f && contrast == 1f && kelvin == 6500 && blackLift == 0f && extraDim == 1f
     fun estimatedLuminance() = ((red * 0.299f + green * 0.587f + blue * 0.114f) * extraDim * contrast) + blackLift
 }
+
 object DisplayCalibrationEngine {
     private fun kelvinRgb(k: Int): Triple<Float, Float, Float> {
         fun raw(v: Int): Triple<Float, Float, Float> {
