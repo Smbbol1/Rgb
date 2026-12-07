@@ -60,15 +60,19 @@ class CalibrationDataStore(private val context: Context) {
             root.optJSONObject("appAssignments")?.let { prefs[Keys.APP_PROFILES] = it.toString() }
         }; true
     } catch (_: Throwable) { false }
+    fun getReferencePhotoFile() = java.io.File(context.filesDir, "reference_photo.jpg")
     private fun paramsToJson(p: CalibrationParams) = JSONObject().apply {
         put("r", p.red); put("g", p.green); put("b", p.blue); put("sat", p.saturation)
         put("cont", p.contrast); put("k", p.kelvin); put("lift", p.blackLift); put("dim", p.extraDim)
+        put("wp", p.whitePoint); put("gam", p.gamma); put("tint", p.tint); put("sharp", p.sharpness)
     }
     private fun parseParams(raw: String?): CalibrationParams = try {
         val o = JSONObject(raw ?: "{}")
         CalibrationParams(o.optDouble("r", 1.0).toFloat(), o.optDouble("g", 1.0).toFloat(), o.optDouble("b", 1.0).toFloat(),
             o.optDouble("sat", 1.0).toFloat(), o.optDouble("cont", 1.0).toFloat(), o.optInt("k", 6500),
-            o.optDouble("lift", 0.0).toFloat(), o.optDouble("dim", 1.0).toFloat())
+            o.optDouble("lift", 0.0).toFloat(), o.optDouble("dim", 1.0).toFloat(),
+            o.optDouble("wp", 1.0).toFloat(), o.optDouble("gam", 1.0).toFloat(),
+            o.optDouble("tint", 0.0).toFloat(), o.optDouble("sharp", 0.0).toFloat())
     } catch (_: Throwable) { CalibrationParams() }
     private fun presetsToJson(list: List<ColorPreset>) = JSONArray().apply {
         list.forEach { put(JSONObject().apply { put("id", it.id); put("name", it.name); put("params", paramsToJson(it.params)) }) }

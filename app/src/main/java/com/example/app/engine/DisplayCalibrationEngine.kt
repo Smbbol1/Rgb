@@ -6,10 +6,12 @@ import kotlin.math.*
 data class CalibrationParams(
     val red: Float = 1f, val green: Float = 1f, val blue: Float = 1f,
     val saturation: Float = 1f, val contrast: Float = 1f,
-    val kelvin: Int = 6500, val blackLift: Float = 0f, val extraDim: Float = 1f
+    val kelvin: Int = 6500, val blackLift: Float = 0f, val extraDim: Float = 1f,
+    val whitePoint: Float = 1f, val gamma: Float = 1f,
+    val tint: Float = 0f, val sharpness: Float = 0f
 ) {
-    fun isIdentity() = red == 1f && green == 1f && blue == 1f && saturation == 1f && contrast == 1f && kelvin == 6500 && blackLift == 0f && extraDim == 1f
-    fun estimatedLuminance() = ((red * 0.299f + green * 0.587f + blue * 0.114f) * extraDim * contrast) + blackLift
+    fun isIdentity() = red == 1f && green == 1f && blue == 1f && saturation == 1f && contrast == 1f && kelvin == 6500 && blackLift == 0f && extraDim == 1f && whitePoint == 1f && gamma == 1f && tint == 0f
+    fun estimatedLuminance() = ((red * 0.299f + green * 0.587f + blue * 0.114f) * extraDim * contrast * whitePoint * gamma) + blackLift
 }
 object DisplayCalibrationEngine {
     private fun kelvinRgb(k: Int): Triple<Float, Float, Float> {
@@ -27,8 +29,11 @@ object DisplayCalibrationEngine {
         val dim = if (p.estimatedLuminance() < 0.35f) max(p.extraDim, 0.45f) else p.extraDim
         val (kr, kg, kb) = kelvinRgb(p.kelvin)
         val res = ColorMatrix().apply { postConcat(ColorMatrix().apply { setSaturation(p.saturation) }) }
-        val c = p.contrast; val off = ((1f - c) / 2f) + p.blackLift
-        res.postConcat(ColorMatrix(floatArrayOf(c*p.red*kr*dim,0f,0f,0f,off, 0f,c*p.green*kg*dim,0f,0f,off, 0f,0f,c*p.blue*kb*dim,0f,off, 0f,0f,0f,1f,0f)))
+        val gGain = (p.gamma - 1f) * 0.25f
+        val c = p.contrast * p.whitePoint * (1f + gGain * 0.5f)
+        val off = ((1f - p.contrast) / 2f) + p.blackLift + (gGain * 0.18f)
+        val tr = 1f + (p.tint * 0.15f); val tg = 1f - (abs(p.tint) * 0.08f); val tb = 1f + (p.tint * 0.15f)
+        res.postConcat(ColorMatrix(floatArrayOf(c*p.red*kr*tr*dim,0f,0f,0f,off, 0f,c*p.green*kg*tg*dim,0f,0f,off, 0f,0f,c*p.blue*kb*tb*dim,0f,off, 0f,0f,0f,1f,0f)))
         return res
     }
     fun buildApplyCommand(p: CalibrationParams): String {

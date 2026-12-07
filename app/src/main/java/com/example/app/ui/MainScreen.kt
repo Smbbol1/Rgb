@@ -138,7 +138,7 @@ private fun CalibratorTab(
     onOpenSave: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        CalibrationPreviewCard(onCompareChange = onCompareHold)
+        CalibrationPreviewCard(params = p, onCompareChange = onCompareHold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Perfiles Rápidos", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             OutlinedButton(onClick = onOpenSave, border = cardBorder(), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
@@ -159,10 +159,14 @@ private fun CalibratorTab(
                 ParamSlider("Verde (G)", p.green, 0.50f..1.50f, 1.00f, Color(0xFF00E676)) { onChange(p.copy(green = it)) }
                 ParamSlider("Azul (B)", p.blue, 0.50f..1.50f, 1.00f, Color(0xFF409CFF)) { onChange(p.copy(blue = it)) }
                 ParamSlider("Saturación", p.saturation, 0.00f..2.00f, 1.00f) { onChange(p.copy(saturation = it)) }
-                ParamSlider("Contraste / Acutancia", p.contrast, 0.80f..1.40f, 1.00f) { onChange(p.copy(contrast = it)) }
+                ParamSlider("Contraste", p.contrast, 0.80f..1.40f, 1.00f) { onChange(p.copy(contrast = it)) }
+                ParamSlider("Nitidez / Acutancia Vista", p.sharpness, 0.00f..1.50f, 0.00f) { onChange(p.copy(sharpness = it)) }
                 HorizontalDivider(color = BorderDark, modifier = Modifier.padding(vertical = 4.dp))
-                Text("Ajustes Avanzados", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Ajustes Avanzados (Blancos, Negros y Tono)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 ParamSlider("Temperatura (${p.kelvin}K)", p.kelvin.toFloat(), 3500f..9000f, 6500f, isInt = true) { onChange(p.copy(kelvin = it.toInt())) }
+                ParamSlider("Tinte (Verde / Magenta)", p.tint, -0.50f..0.50f, 0.00f) { onChange(p.copy(tint = it)) }
+                ParamSlider("Gamma (Medios Tonos)", p.gamma, 0.70f..1.35f, 1.00f) { onChange(p.copy(gamma = it)) }
+                ParamSlider("Punto Blanco (Altas Luces)", p.whitePoint, 0.80f..1.25f, 1.00f) { onChange(p.copy(whitePoint = it)) }
                 ParamSlider("Punto Negro (Black Lift)", p.blackLift, 0.00f..0.12f, 0.00f) { onChange(p.copy(blackLift = it)) }
                 ParamSlider("Extra Dim Hardware", p.extraDim, 0.35f..1.00f, 1.00f) { onChange(p.copy(extraDim = it)) }
             }
