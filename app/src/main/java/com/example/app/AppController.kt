@@ -6,6 +6,7 @@ import com.topjohnwu.superuser.Shell
 class AppController : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.example.app.engine.ScreenOverlayManager.init(this)
         Shell.enableVerboseLogging = BuildConfig.DEBUG
         Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
             val intent = Intent(this, CrashActivity::class.java).apply {

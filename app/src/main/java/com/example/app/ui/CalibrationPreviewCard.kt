@@ -112,11 +112,11 @@ fun CalibrationPreviewCard(params: CalibrationParams, onCompareChange: (Boolean)
                     }
                 }
                 if (processedBitmap != null && !showPattern) {
-                    Box(modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black)) {
+                    Box(modifier = Modifier.fillMaxWidth().height(265.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
                         Image(
                             bitmap = processedBitmap.asImageBitmap(),
                             contentDescription = "Foto de calibración",
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                             colorFilter = liveColorFilter,
                             modifier = Modifier.fillMaxSize()
                         )

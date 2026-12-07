@@ -7,7 +7,12 @@ import kotlinx.coroutines.flow.*
 import rikka.shizuku.Shizuku
 import java.io.*
 
-enum class PrivilegeMode(val label: String) { ROOT("Root"), SHIZUKU("Shizuku"), NONE("Sin acceso") }
+enum class PrivilegeMode(val label: String) {
+    ROOT("Root"),
+    SHIZUKU("Shizuku"),
+    OVERLAY("Sin Root (Overlay)"),
+    NONE("Sin permiso")
+}
 
 object PrivilegedShellExecutor {
     private val _privilegeMode = MutableStateFlow(PrivilegeMode.NONE)
@@ -23,8 +28,11 @@ object PrivilegedShellExecutor {
         val m = try {
             if (Shell.getShell().isRoot) PrivilegeMode.ROOT
             else if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) PrivilegeMode.SHIZUKU
+            else if (ScreenOverlayManager.canDrawOverlays()) PrivilegeMode.OVERLAY
             else PrivilegeMode.NONE
-        } catch (t: Throwable) { reportError("PRIV", t.message ?: "Error verificando privilegios"); PrivilegeMode.NONE }
+        } catch (t: Throwable) {
+            if (ScreenOverlayManager.canDrawOverlays()) PrivilegeMode.OVERLAY else PrivilegeMode.NONE
+        }
         _privilegeMode.value = m; return m
     }
     fun requestShizukuPermissionIfAvailable(code: Int = 1001) = try {
@@ -45,7 +53,7 @@ object PrivilegedShellExecutor {
         writer = null; try { proc?.destroy() } catch (_: Throwable) {}; proc = null
     }
     suspend fun executeCommand(cmd: String): Boolean = withContext(Dispatchers.IO) {
-        val m = if (_privilegeMode.value == PrivilegeMode.NONE) refreshPrivilegeStatus() else _privilegeMode.value
+        val m = refreshPrivilegeStatus()
         when (m) {
             PrivilegeMode.ROOT -> try {
                 val res = Shell.cmd(cmd).exec()
@@ -62,12 +70,28 @@ object PrivilegedShellExecutor {
                     code == 0
                 }
             } catch (t: Throwable) { reportError("SHIZUKU_EX", t.stackTraceToString()); closeRealtimeSession(); false }
-            PrivilegeMode.NONE -> { reportError("NO_ACCESS", "Sin permisos Root ni Shizuku activos para ejecutar: $cmd"); false }
+            PrivilegeMode.OVERLAY, PrivilegeMode.NONE -> false
         }
     }
     suspend fun applyCalibration(p: CalibrationParams, exclusive: Boolean = false): Boolean {
-        if (exclusive) UniversalDeviceAdapter.buildExclusiveModeCommands().forEach { executeCommand(it) }
-        return executeCommand(DisplayCalibrationEngine.buildApplyCommand(p))
+        val m = refreshPrivilegeStatus()
+        return if (m == PrivilegeMode.ROOT || m == PrivilegeMode.SHIZUKU) {
+            withContext(Dispatchers.Main) { ScreenOverlayManager.removeOverlay() }
+            if (exclusive) UniversalDeviceAdapter.buildExclusiveModeCommands().forEach { executeCommand(it) }
+            executeCommand(DisplayCalibrationEngine.buildApplyCommand(p))
+        } else if (m == PrivilegeMode.OVERLAY) {
+            clearError()
+            withContext(Dispatchers.Main) { ScreenOverlayManager.applyOverlay(p) }
+        } else {
+            reportError("OVERLAY", "Sin Root: activa el permiso 'Mostrar sobre otras apps' o Shizuku.")
+            false
+        }
     }
-    suspend fun resetCalibration() = executeCommand(DisplayCalibrationEngine.buildResetCommand())
+    suspend fun resetCalibration(): Boolean {
+        withContext(Dispatchers.Main) { ScreenOverlayManager.removeOverlay() }
+        val m = refreshPrivilegeStatus()
+        return if (m == PrivilegeMode.ROOT || m == PrivilegeMode.SHIZUKU) {
+            executeCommand(DisplayCalibrationEngine.buildResetCommand())
+        } else true
+    }
 }

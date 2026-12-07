@@ -39,7 +39,10 @@ class MainActivity : ComponentActivity() {
         else @Suppress("DEPRECATION") registerReceiver(screenReceiver, filter)
 
         lifecycleScope.launch {
-            liveParamsFlow.value = store.activeParams.first()
+            val initial = store.activeParams.first()
+            store.ensureBaselineSaved(initial)
+            liveParamsFlow.value = initial
+            PrivilegedShellExecutor.applyCalibration(initial, store.exclusiveMode.first())
             liveParamsFlow.drop(1).distinctUntilChanged().sample(90L).collectLatest { p ->
                 PrivilegedShellExecutor.applyCalibration(p, store.exclusiveMode.first())
                 store.saveActiveParams(p)

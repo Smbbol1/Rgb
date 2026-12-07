@@ -12,6 +12,7 @@ val Context.rgbDataStore by preferencesDataStore(name = "rgbplus_prefs")
 class CalibrationDataStore(private val context: Context) {
     private object Keys {
         val ACTIVE_JSON = stringPreferencesKey("active_params_json")
+        val BASELINE_JSON = stringPreferencesKey("baseline_params_json")
         val CUSTOM_PRESETS = stringPreferencesKey("custom_presets_json")
         val APP_PROFILES = stringPreferencesKey("app_profiles_json")
         val EXCLUSIVE_MODE = booleanPreferencesKey("exclusive_mode")
@@ -21,6 +22,7 @@ class CalibrationDataStore(private val context: Context) {
         val TILE_ACTIVE = booleanPreferencesKey("tile_active")
     }
     val activeParams: Flow<CalibrationParams> = context.rgbDataStore.data.map { parseParams(it[Keys.ACTIVE_JSON]) }
+    val baselineParams: Flow<CalibrationParams> = context.rgbDataStore.data.map { parseParams(it[Keys.BASELINE_JSON] ?: it[Keys.ACTIVE_JSON]) }
     val customPresets: Flow<List<ColorPreset>> = context.rgbDataStore.data.map { parsePresets(it[Keys.CUSTOM_PRESETS]) }
     val appAssignments: Flow<Map<String, String>> = context.rgbDataStore.data.map { parseMap(it[Keys.APP_PROFILES]) }
     val exclusiveMode: Flow<Boolean> = context.rgbDataStore.data.map { it[Keys.EXCLUSIVE_MODE] ?: false }
@@ -29,6 +31,14 @@ class CalibrationDataStore(private val context: Context) {
     val pureAmoledTheme: Flow<Boolean> = context.rgbDataStore.data.map { it[Keys.PURE_AMOLED_THEME] ?: true }
     val tileActive: Flow<Boolean> = context.rgbDataStore.data.map { it[Keys.TILE_ACTIVE] ?: true }
     suspend fun saveActiveParams(p: CalibrationParams) { context.rgbDataStore.edit { it[Keys.ACTIVE_JSON] = paramsToJson(p).toString() } }
+    suspend fun ensureBaselineSaved(p: CalibrationParams) {
+        context.rgbDataStore.edit { prefs ->
+            if (prefs[Keys.BASELINE_JSON] == null) prefs[Keys.BASELINE_JSON] = paramsToJson(p).toString()
+        }
+    }
+    suspend fun saveBaselineParams(p: CalibrationParams) {
+        context.rgbDataStore.edit { it[Keys.BASELINE_JSON] = paramsToJson(p).toString() }
+    }
     suspend fun setFlag(keyName: String, value: Boolean) { context.rgbDataStore.edit { it[booleanPreferencesKey(keyName)] = value } }
     suspend fun addCustomPreset(name: String, p: CalibrationParams) {
         context.rgbDataStore.edit { prefs ->

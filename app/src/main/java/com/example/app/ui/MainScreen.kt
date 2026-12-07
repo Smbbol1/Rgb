@@ -1,6 +1,8 @@
 package com.example.app.ui
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -38,6 +40,7 @@ fun MainScreen(
     val reapplyBoot by store.reapplyOnScreenBoot.collectAsState(initial = false)
     val perApp by store.perAppEnabled.collectAsState(initial = false)
     val pureAmoled by store.pureAmoledTheme.collectAsState(initial = true)
+    val baselineParams by store.baselineParams.collectAsState(initial = CalibrationParams())
 
     var tabIndex by remember { mutableIntStateOf(0) }
     var showSaveDialog by remember { mutableStateOf(false) }
@@ -77,10 +80,17 @@ fun MainScreen(
                     val badgeColor = when (privMode) {
                         PrivilegeMode.ROOT -> Color(0xFF00E676)
                         PrivilegeMode.SHIZUKU -> Color(0xFF2997FF)
+                        PrivilegeMode.OVERLAY -> Color(0xFF00E5FF)
                         PrivilegeMode.NONE -> Color(0xFFFF5252)
                     }
                     Surface(
-                        onClick = { PrivilegedShellExecutor.requestShizukuPermissionIfAvailable() },
+                        onClick = {
+                            if (privMode == PrivilegeMode.NONE && !Settings.canDrawOverlays(ctx)) {
+                                ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
+                            } else {
+                                PrivilegedShellExecutor.requestShizukuPermissionIfAvailable()
+                            }
+                        },
                         shape = RoundedCornerShape(20.dp),
                         border = BorderStroke(1.dp, badgeColor),
                         color = badgeColor.copy(alpha = 0.14f),
@@ -100,7 +110,22 @@ fun MainScreen(
             }
             Spacer(Modifier.height(8.dp))
             when (tabIndex) {
-                0 -> CalibratorTab(params, BuiltInPresets.ALL + customPresets, onParamsChange, onCompareHold, { showSaveDialog = true })
+                0 -> CalibratorTab(
+                    p = params,
+                    baseline = baselineParams,
+                    presets = BuiltInPresets.ALL + customPresets,
+                    onChange = onParamsChange,
+                    onCompareHold = onCompareHold,
+                    onOpenSave = { showSaveDialog = true },
+                    onRestoreBaseline = {
+                        onParamsChange(baselineParams)
+                        Toast.makeText(ctx, "Restaurado al patrón original guardado", Toast.LENGTH_SHORT).show()
+                    },
+                    onSaveBaseline = {
+                        scope.launch { store.saveBaselineParams(params) }
+                        Toast.makeText(ctx, "Patrón actual guardado como Original", Toast.LENGTH_SHORT).show()
+                    }
+                )
                 1 -> PerAppTab(perApp, assignments, BuiltInPresets.ALL + customPresets,
                     onToggle = { enabled ->
                         scope.launch { store.setFlag("per_app_enabled", enabled) }
@@ -132,17 +157,29 @@ fun MainScreen(
 @Composable
 private fun CalibratorTab(
     p: CalibrationParams,
+    baseline: CalibrationParams,
     presets: List<ColorPreset>,
     onChange: (CalibrationParams) -> Unit,
     onCompareHold: (Boolean) -> Unit,
-    onOpenSave: () -> Unit
+    onOpenSave: () -> Unit,
+    onRestoreBaseline: () -> Unit,
+    onSaveBaseline: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CalibrationPreviewCard(params = p, onCompareChange = onCompareHold)
+        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Perfiles Rápidos", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             OutlinedButton(onClick = onOpenSave, border = cardBorder(), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
                 Text("+ Guardar actual", fontSize = 12.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onRestoreBaseline, border = cardBorder(), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                Text("Volver al Original", fontSize = 11.sp)
+            }
+            OutlinedButton(onClick = onSaveBaseline, border = cardBorder(), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                Text("Fijar como Original", fontSize = 11.sp)
             }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -172,6 +209,7 @@ private fun CalibratorTab(
             }
         }
         Spacer(Modifier.height(20.dp))
+        }
     }
 }
 
