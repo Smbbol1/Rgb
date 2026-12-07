@@ -1,6 +1,5 @@
 package com.example.app.engine
 import android.graphics.ColorMatrix
-import android.os.Build
 import java.util.Locale
 import kotlin.math.*
 
@@ -35,14 +34,13 @@ object DisplayCalibrationEngine {
     fun buildApplyCommand(p: CalibrationParams): String {
         if (p.isIdentity()) return buildResetCommand()
         val matrix = buildColorMatrix(p).array
-        return if (Build.VERSION.SDK_INT >= 31) {
-            val cols = floatArrayOf(matrix[0],matrix[5],matrix[10], matrix[1],matrix[6],matrix[11], matrix[2],matrix[7],matrix[12], matrix[4],matrix[9],matrix[14])
-            "service call SurfaceFlinger 1015 i32 1 " + cols.joinToString(" ") { String.format(Locale.US, "f %.5f", it) }
-        } else {
-            val cols = floatArrayOf(matrix[0],matrix[5],matrix[10],matrix[15], matrix[1],matrix[6],matrix[11],matrix[16], matrix[2],matrix[7],matrix[12],matrix[17], matrix[4],matrix[9],matrix[14],matrix[19])
-            "service call SurfaceFlinger 1015 " + cols.joinToString(" ") { String.format(Locale.US, "f %.5f", it) }
-        }
+        val cols = floatArrayOf(
+            matrix[0], matrix[5], matrix[10], 0f,
+            matrix[1], matrix[6], matrix[11], 0f,
+            matrix[2], matrix[7], matrix[12], 0f,
+            matrix[4], matrix[9], matrix[14], 1f
+        )
+        return "service call SurfaceFlinger 1015 i32 1 " + cols.joinToString(" ") { String.format(Locale.US, "f %.5f", it) }
     }
-    fun buildResetCommand() = if (Build.VERSION.SDK_INT >= 31) "service call SurfaceFlinger 1015 i32 0"
-        else "service call SurfaceFlinger 1015 " + floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f).joinToString(" ") { String.format(Locale.US, "f %.5f", it) }
+    fun buildResetCommand() = "service call SurfaceFlinger 1015 i32 0"
 }

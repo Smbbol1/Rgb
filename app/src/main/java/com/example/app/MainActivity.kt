@@ -3,6 +3,8 @@ import android.content.*
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
@@ -27,31 +29,22 @@ class MainActivity : ComponentActivity() {
             PrivilegedShellExecutor.openRealtimeSession()
         }
     }
-
     @OptIn(FlowPreview::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = CalibrationDataStore(applicationContext)
         Shizuku.addRequestPermissionResultListener(shizukuListener)
-
         val filter = IntentFilter(Intent.ACTION_SCREEN_ON)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(screenReceiver, filter)
-        }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(screenReceiver, filter)
 
         lifecycleScope.launch {
-            val saved = store.activeParams.first()
-            liveParamsFlow.value = saved
-            liveParamsFlow.sample(40L).collectLatest { p ->
-                val excl = store.exclusiveMode.first()
-                PrivilegedShellExecutor.applyCalibration(p, excl)
+            liveParamsFlow.value = store.activeParams.first()
+            liveParamsFlow.drop(1).distinctUntilChanged().sample(90L).collectLatest { p ->
+                PrivilegedShellExecutor.applyCalibration(p, store.exclusiveMode.first())
                 store.saveActiveParams(p)
             }
         }
-
         setContent {
             val pureAmoled by store.pureAmoledTheme.collectAsState(initial = true)
             val currentParams by liveParamsFlow.collectAsState()
@@ -70,17 +63,17 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-    override fun onResume() {
-        super.onResume()
-        PrivilegedShellExecutor.openRealtimeSession()
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            liveParamsFlow.value = CalibrationParams()
+            lifecycleScope.launch { PrivilegedShellExecutor.resetCalibration(); store.saveActiveParams(CalibrationParams()) }
+            Toast.makeText(this, "RgbPlus: Emergencia - Pantalla restaurada", Toast.LENGTH_SHORT).show()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
-
-    override fun onPause() {
-        super.onPause()
-        PrivilegedShellExecutor.closeRealtimeSession()
-    }
-
+    override fun onResume() { super.onResume(); PrivilegedShellExecutor.openRealtimeSession() }
+    override fun onPause() { super.onPause(); PrivilegedShellExecutor.closeRealtimeSession() }
     override fun onDestroy() {
         super.onDestroy()
         Shizuku.removeRequestPermissionResultListener(shizukuListener)
