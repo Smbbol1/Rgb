@@ -6,6 +6,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +66,13 @@ fun CalibrationPreviewCard(params: CalibrationParams, onCompareChange: (Boolean)
     val photoFile = remember { File(ctx.filesDir, "reference_photo.jpg") }
     var baseBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var showPattern by remember { mutableStateOf(false) }
+    var zoomScale by remember { mutableFloatStateOf(1f) }
+    var panOffset by remember { mutableStateOf(Offset.Zero) }
+    val transformState = rememberTransformableState { zoomChange, offsetChange, _ ->
+        val nextScale = (zoomScale * zoomChange).coerceAtLeast(1f)
+        zoomScale = nextScale
+        panOffset = if (nextScale <= 1.01f) Offset.Zero else panOffset + offsetChange
+    }
 
     LaunchedEffect(Unit) { baseBitmap = loadScaledBitmap(photoFile) }
     LaunchedEffect(isPressed) { onCompareChange(isPressed) }
@@ -75,6 +84,8 @@ fun CalibrationPreviewCard(params: CalibrationParams, onCompareChange: (Boolean)
                     FileOutputStream(photoFile).use { out -> inp.copyTo(out) }
                 }
                 baseBitmap = loadScaledBitmap(photoFile)
+                zoomScale = 1f
+                panOffset = Offset.Zero
                 showPattern = false
                 Toast.makeText(ctx, "Fotografía guardada como referencia", Toast.LENGTH_SHORT).show()
             } catch (_: Throwable) {
@@ -112,14 +123,39 @@ fun CalibrationPreviewCard(params: CalibrationParams, onCompareChange: (Boolean)
                     }
                 }
                 if (processedBitmap != null && !showPattern) {
-                    Box(modifier = Modifier.fillMaxWidth().height(265.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(265.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.Black)
+                            .transformable(state = transformState),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Image(
                             bitmap = processedBitmap.asImageBitmap(),
                             contentDescription = "Foto de calibración",
                             contentScale = ContentScale.Fit,
                             colorFilter = liveColorFilter,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer(
+                                    scaleX = zoomScale,
+                                    scaleY = zoomScale,
+                                    translationX = panOffset.x,
+                                    translationY = panOffset.y
+                                )
                         )
+                        if (zoomScale > 1.02f) {
+                            Surface(
+                                onClick = { zoomScale = 1f; panOffset = Offset.Zero },
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color.Black.copy(alpha = 0.72f),
+                                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                            ) {
+                                Text(String.format(java.util.Locale.US, "%.1fx • Reset", zoomScale), fontSize = 10.sp, color = Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
                         Surface(
                             onClick = { showPattern = true },
                             shape = RoundedCornerShape(8.dp),
