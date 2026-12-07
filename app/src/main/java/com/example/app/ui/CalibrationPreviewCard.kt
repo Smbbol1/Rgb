@@ -93,7 +93,7 @@ fun CalibrationPreviewCard(params: CalibrationParams, onCompareChange: (Boolean)
         else {
             val m = DisplayCalibrationEngine.buildColorMatrix(params).array.copyOf()
             m[4] *= 255f; m[9] *= 255f; m[14] *= 255f
-            ColorFilter.colorMatrix(ColorMatrix(m))
+            ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(m))
         }
     }
 
